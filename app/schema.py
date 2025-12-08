@@ -20,6 +20,9 @@ class User(UserBase):
 
     class Config:
         orm_mode = True
+class loginSchema(BaseModel):
+    email:str
+    password:str        
 
 class TaskBase(BaseModel):
     title: str

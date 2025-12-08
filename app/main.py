@@ -4,13 +4,14 @@ import binascii
 import random
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
+from dotenv import load_dotenv
 from .send_mail import send_otp_email
 from . import models
 from .database import engine, SessionLocal
-from .schema import UserCreate, Task, TaskCreate, TaskUpdate
+from .schema import UserCreate, Task, TaskCreate, TaskUpdate,loginSchema
 models.Base.metadata.create_all(bind=engine)
 import secrets
-
+load_dotenv()
 app = FastAPI(
     title="Todo Application",
     description="A simple Todo application with user authentication and OTP verification.",
@@ -20,6 +21,15 @@ def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac('sha256', password.encode("utf-8"), salt.encode("utf-8"), 100_000)
     return f"{salt}${binascii.hexlify(dk).decode()}"
+def verify_password(raw_passsword:str , stored_password:str) -> bool:
+    try:
+        salt,hashed = stored_password.split ("$")
+        new_hash = hashlib.pbkdf2_hmac('sha256', raw_passsword.encode("utf-8"),salt.encode("utf-8"),100_000)
+        return binascii.hexlify(new_hash).decode() == hashed
+    except:
+        return False
+    
+
 
 def get_db():
     db = SessionLocal()
@@ -32,7 +42,17 @@ def get_db():
 def read_root():
     return {"message": "Welcome to my todo application!"}
 
-@app.post("/users/", status_code=status.HTTP_201_CREATED)
+@app.post("/Login/")
+def login_user(user:loginSchema, db: Session = Depends(get_db)):
+    db_user = db.query(models.User).filter(models.User.email == user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not verify_password(user.password,db_user.password):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    return {"message": "Login successful" , "user_id": db_user.id}
+            
+    
+@app.post("/Register/", status_code=status.HTTP_201_CREATED)
 def create_user(user: UserCreate, db: Session = Depends(get_db)):
     # check duplicate email
     existing = db.query(models.User).filter(models.User.email == user.email).first()
@@ -62,7 +82,15 @@ def create_user(user: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(otp)
 
-    send_otp_email(to_email=db_user.email, otp_code=code)
+    send_otp_email(to_email = db_user.email, 
+                   otp_code = code, 
+                   first_name = db_user.first_name, 
+                   last_name = db_user.last_name, 
+                   user_id = db_user.id
+                   )
+
+       
+          
     # return user without password
     return {
         "id": getattr(db_user, "id", None),
