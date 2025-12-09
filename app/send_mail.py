@@ -21,8 +21,8 @@ def send_otp_email(to_email: str, otp_code: str, first_name:str , last_name:str,
 
     subject = "Your OTP for Todo Application"
     body = (
-        f"Dear {first_name} {last_name},\n\n with USER ID: {user_id}\n"
-    f"Your One-Time Password (OTP) is: {otp_code}.\n" 
+        f"Dear {first_name} {last_name},\n\n with USER ID: {user_id}\n\n"
+    f"Your One-Time Password (OTP) for Todo Application is: {otp_code}.\n" 
    
     "This code will expire in 10 minutes.\n"
     "If you did not initiate this request, please disregard this email."
